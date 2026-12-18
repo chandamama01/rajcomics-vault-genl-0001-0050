@@ -1,12 +1,12 @@
 # ============================================================
 # RAJ COMICS VAULT - GITHUB UPLOADER
-# Automatic First/Last Folder Detection and Batch Upload
+# Automatic Folder Detection, Batch Upload and Saved GitHub Login
 # ============================================================
 
 $ErrorActionPreference = "Stop"
 
 # ============================================================
-# 1. CONFIGURATION - EDIT THESE SETTINGS
+# 1. CONFIGURATION
 # ============================================================
 
 $RepoPath = "D:\Comics\06_GitHub_Website_Claude\website"
@@ -24,7 +24,6 @@ $ComicRootName = "images"
 $ComicPrefix = "GENL-"
 
 # Automatically detect first and last comic numbers.
-# No need to set StartNumber or EndNumber manually.
 
 # Number of comic folders in each Git commit
 $ChunkSize = 5
@@ -149,7 +148,41 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "`nGit identity configured." -ForegroundColor Green
 
 # ============================================================
-# 7. CONFIGURE GITHUB REMOTE
+# 7. CONFIGURE GITHUB CREDENTIAL MANAGER
+# ============================================================
+
+Write-Host "`nConfiguring GitHub authentication..." -ForegroundColor Cyan
+
+# Check whether Git Credential Manager is available
+
+$GcmCheck = git credential-manager version 2>&1
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Git Credential Manager is not available. Install or update Git for Windows with Git Credential Manager, then run this script again."
+}
+
+# Use Git Credential Manager to securely save authentication
+
+git config --global credential.helper manager
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not configure Git Credential Manager."
+}
+
+# Set preferred GitHub account
+
+git config --global credential.https://github.com.username $GitUsername
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not configure the preferred GitHub username."
+}
+
+Write-Host "Git Credential Manager configured." -ForegroundColor Green
+Write-Host "Preferred GitHub account: $GitUsername" -ForegroundColor Green
+Write-Host "Authentication will be reused after the first successful login."
+
+# ============================================================
+# 8. CONFIGURE GITHUB REMOTE
 # ============================================================
 
 $Remotes = @(git remote)
@@ -176,7 +209,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "GitHub remote configured." -ForegroundColor Green
 
 # ============================================================
-# 8. UPLOAD WEBSITE FILES
+# 9. UPLOAD WEBSITE FILES
 # README MUST ALREADY EXIST
 # ============================================================
 
@@ -276,6 +309,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Push website files
+# First authentication may open a browser or account-selection window.
+# Complete login once. Git Credential Manager should reuse it afterward.
+
+Write-Host "`nUploading website files..." -ForegroundColor Cyan
 
 git push -u origin $Branch
 
@@ -286,7 +323,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "`nWebsite files uploaded successfully." -ForegroundColor Green
 
 # ============================================================
-# 9. UPLOAD COMICS IN SMALL BATCHES
+# 10. UPLOAD COMICS IN SMALL BATCHES
 # ============================================================
 
 for ($i = 0; $i -lt $TotalComics; $i += $ChunkSize) {
@@ -332,6 +369,8 @@ for ($i = 0; $i -lt $TotalComics; $i += $ChunkSize) {
             throw "Commit failed for batch $BatchNumber."
         }
 
+        Write-Host "Pushing batch $BatchNumber..." -ForegroundColor Cyan
+
         git push origin $Branch
 
         if ($LASTEXITCODE -ne 0) {
@@ -354,7 +393,7 @@ for ($i = 0; $i -lt $TotalComics; $i += $ChunkSize) {
 }
 
 # ============================================================
-# 10. FINAL STATUS
+# 11. FINAL STATUS
 # ============================================================
 
 Write-Host "`n========================================" -ForegroundColor Green
@@ -367,6 +406,7 @@ Write-Host "Last comic number   : $EndNumber"
 Write-Host "Total comic folders : $TotalComics"
 Write-Host "Batch size          : $ChunkSize"
 Write-Host "Total batches       : $TotalBatches"
+Write-Host "GitHub account      : $GitUsername"
 
 Write-Host "`nRepository: $RepoUrl" -ForegroundColor Cyan
 
